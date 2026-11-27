@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>USA Westküste 2027 – Unterkünfte</title>
+<style>
+  :root {
+    --bg: #f6f4ef; --card: #fff; --ink: #1f2328; --muted: #6b6f76; --line: #e4e0d8;
+    --accent: #c2410c; --booking: #003b95; --airbnb: #e0484e; --ok: #15803d; --okbg: #ecfdf3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #16181c; --card: #1f2227; --ink: #e8e6e3; --muted: #9aa0a8; --line: #30343a;
+      --accent: #fb923c; --booking: #6fa8ff; --airbnb: #ff7a7f; --ok: #4ade80; --okbg: #12261a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  main { max-width: 1100px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: -.01em; }
+  h2 { font-size: 20px; margin: 40px 0 12px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .bar label { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); gap: 4px; }
+  .bar input { width: 90px; }
+  .bar .spacer { flex: 1; }
+  input[type=text], input[type=url], input[type=number] {
+    font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; width: 100%;
+  }
+  input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+
+  .stops { display: grid; gap: 10px; }
+  .stop { display: grid; grid-template-columns: 34px 1fr auto; gap: 14px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; }
+  .num { width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 600; font-size: 13px; }
+  .name { font-weight: 600; }
+  .meta { color: var(--muted); font-size: 13px; }
+  .note { color: var(--muted); font-size: 12px; font-style: italic; }
+  .links { display: flex; gap: 8px; flex-wrap: wrap; }
+  .links a { text-decoration: none; font-weight: 600; font-size: 13px; padding: 7px 12px; border-radius: 8px; color: #fff; white-space: nowrap; }
+  .links a.bk { background: var(--booking); }
+  .links a.ab { background: var(--airbnb); }
+  @media (prefers-color-scheme: dark) { .links a { color: #111; } }
+  .transit { padding: 8px 16px; color: var(--muted); font-size: 13px; border-left: 3px dashed var(--line); margin-left: 30px; }
+
+  .progress { display: flex; gap: 24px; flex-wrap: wrap; margin: 0 0 12px; }
+  .progress div { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; }
+  .progress b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+  .progress span { font-size: 12px; color: var(--muted); }
+
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); background: var(--bg); }
+  tr.done td { background: var(--okbg); }
+  tr.done .pname { color: var(--ok); }
+  td.chk { width: 40px; text-align: center; }
+  td.chk input { width: 20px; height: 20px; accent-color: var(--ok); cursor: pointer; }
+  td.when { white-space: nowrap; font-size: 13px; color: var(--muted); }
+  td.price { width: 110px; }
+  td.open { width: 44px; text-align: center; }
+  td.open a { text-decoration: none; font-size: 18px; }
+  .pname { font-weight: 600; }
+  tr.flight td { color: var(--muted); font-size: 13px; background: var(--bg); }
+  tfoot td { font-weight: 600; background: var(--bg); }
+  .tools { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .saved { color: var(--muted); font-size: 12px; align-self: center; }
+
+  @media (max-width: 760px) {
+    .stop { grid-template-columns: 34px 1fr; }
+    .links { grid-column: 2; }
+    table, thead, tbody, tr, td, tfoot { display: block; }
+    thead { display: none; }
+    tr { border-bottom: 1px solid var(--line); padding: 8px; }
+    td { border: 0; padding: 4px 6px; }
+    td.chk, td.open, td.price { width: auto; text-align: left; }
+  }
+  @media print {
+    .bar, .tools, #search, .links { display: none !important; }
+    body { background: #fff; }
+    input { border: 0; padding: 0; background: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>USA Westküste 2027</h1>
+  <p class="sub">Unterkunftssuche · Anreise Do 02.09.2027 · Abflug Fr 01.10.2027 · <span id="nightsTotal"></span> Nächte an <span id="stopsTotal"></span> Orten</p>
+
+  <div class="bar">
+    <label>Erwachsene <input type="number" id="adults" min="1" max="8" value="2"></label>
+    <label>Kinder <input type="number" id="children" min="0" max="6" value="1"></label>
+    <label>Alter Kinder (Komma) <input type="text" id="ages" value="5" style="width:120px"></label>
+    <label>Währung <input type="text" id="currency" value="USD" style="width:70px"></label>
+    <div class="spacer"></div>
+    <span class="meta">Die Links werden mit diesen Angaben erzeugt.</span>
+  </div>
+
+  <section id="search">
+    <h2>1 · Suche je Aufenthalt</h2>
+    <div class="stops" id="stops"></div>
+  </section>
+
+  <section>
+    <h2>2 · Reiseplan</h2>
+    <div class="progress">
+      <div><b id="pDone">0/0</b><span>Aufenthalte erledigt</span></div>
+      <div><b id="pNights">0/0</b><span>Nächte abgedeckt</span></div>
+      <div><b id="pSum">–</b><span>Summe eingetragener Preise</span></div>
+    </div>
+    <table>
+      <thead><tr><th></th><th>Aufenthalt</th><th>Zeitraum</th><th>Unterkunft</th><th>Link</th><th>Preis gesamt</th><th></th></tr></thead>
+      <tbody id="plan"></tbody>
+      <tfoot><tr><td></td><td colspan="4">Summe</td><td id="sumCell">–</td><td></td></tr></tfoot>
+    </table>
+    <div class="tools">
+      <button id="exportCsv">Export Excel (CSV)</button>
+      <button id="exportText">Als Text kopieren</button>
+      <button id="export">Backup speichern (JSON)</button>
+      <button id="importBtn">Backup laden</button>
+      <input type="file" id="importFile" accept="application/json" hidden>
+      <button id="print">Drucken</button>
+      <button id="reset">Alles zurücksetzen</button>
+      <span class="saved" id="saved">Einträge werden automatisch in diesem Browser gespeichert.</span>
+    </div>
+  </section>
+</main>
+
+<script>
+// Termine aus dem Reiseablauf (Unterkünfte dort ignoriert)
+const STOPS = [
+  { id: 'la',      name: 'Los Angeles (Hollywood)', ci: '2027-09-02', co: '2027-09-04', bk: 'Hollywood, Los Angeles',        ab: 'Hollywood, Los Angeles, CA' },
+  { id: 'sd',      name: 'San Diego',               ci: '2027-09-04', co: '2027-09-06', bk: 'San Diego',                     ab: 'San Diego, CA' },
+  { id: 'ps',      name: 'Palm Springs',            ci: '2027-09-06', co: '2027-09-07', bk: 'Palm Springs, California',      ab: 'Palm Springs, CA' },
+  { id: 'lh',      name: 'Lake Havasu City',        ci: '2027-09-07', co: '2027-09-09', bk: 'Lake Havasu City, Arizona',     ab: 'Lake Havasu City, AZ', note: 'Route 66 / Oatman auf der Weiterfahrt nach Sedona' },
+  { id: 'sed',     name: 'Sedona',                  ci: '2027-09-09', co: '2027-09-11', bk: 'Sedona, Arizona',               ab: 'Sedona, AZ' },
+  { id: 'gc',      name: 'Grand Canyon',            ci: '2027-09-11', co: '2027-09-12', bk: 'Grand Canyon Village, Arizona', ab: 'Grand Canyon Village, AZ', note: 'Im Park oder Tusayan (direkt am Südeingang)' },
+  { id: 'mv',      name: 'Monument Valley (Kayenta)', ci: '2027-09-12', co: '2027-09-14', bk: 'Kayenta, Arizona',           ab: 'Monument Valley, UT', note: 'Wenig Angebot – früh buchen' },
+  { id: 'page',    name: 'Page / Antelope Canyon',  ci: '2027-09-14', co: '2027-09-15', bk: 'Page, Arizona',                 ab: 'Page, Arizona, United States' },
+  { id: 'bryce',   name: 'Bryce Canyon',            ci: '2027-09-15', co: '2027-09-16', bk: 'Bryce Canyon, Utah',            ab: 'Bryce Canyon City, UT', note: 'Alternativ Tropic, Utah' },
+  { id: 'zion',    name: 'Zion Nationalpark',       ci: '2027-09-16', co: '2027-09-18', bk: 'Springdale, Utah',              ab: 'Springdale, UT', note: 'Springdale = Shuttle-Start; Ostseite: Mount Carmel' },
+  { id: 'lv',      name: 'Las Vegas',               ci: '2027-09-18', co: '2027-09-20', bk: 'Las Vegas',                     ab: 'Las Vegas, NV', note: 'Hotels: Resort Fee & Parken prüfen' },
+  { id: 'dv',      name: 'Death Valley',            ci: '2027-09-20', co: '2027-09-21', bk: 'Death Valley, California',      ab: 'Death Valley, CA', note: 'Im Park nur wenige Unterkünfte; Alternative Beatty, NV' },
+  { id: 'mam',     name: 'Mammoth Lakes',           ci: '2027-09-21', co: '2027-09-22', bk: 'Mammoth Lakes, California',     ab: 'Mammoth Lakes, CA' },
+  { id: 'yos',     name: 'Yosemite (Oakhurst)',     ci: '2027-09-22', co: '2027-09-24', bk: 'Oakhurst, California',          ab: 'Oakhurst, CA', note: 'Park-Reservierung für die Einfahrt nötig' },
+  { id: 'sf',      name: 'San Francisco',           ci: '2027-09-24', co: '2027-09-26', bk: 'San Francisco',                 ab: 'San Francisco, CA', note: 'Hotels: Parkgebühr einplanen' },
+  { id: 'mty',     name: 'Monterey',                ci: '2027-09-26', co: '2027-09-28', bk: 'Monterey, California',          ab: 'Monterey, CA' },
+  { id: 'sb',      name: 'Santa Barbara',           ci: '2027-09-28', co: '2027-09-29', bk: 'Santa Barbara, California',     ab: 'Santa Barbara, CA' },
+  { id: 'ana',     name: 'Anaheim / Disneyland',    ci: '2027-09-29', co: '2027-10-01', bk: 'Anaheim',                       ab: 'Anaheim, CA' },
+];
+
+const KEY = 'usa2027-reiseplan-v1';
+const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+const d = s => new Date(s + 'T12:00:00');
+const fmt = s => { const x = d(s); return WD[x.getDay()] + ' ' + String(x.getDate()).padStart(2, '0') + '.' + String(x.getMonth() + 1).padStart(2, '0') + '.'; };
+const nights = s => Math.round((d(s.co) - d(s.ci)) / 864e5);
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+let state = load();
+function load() {
+  try { return JSON.parse(localStorage.getItem(KEY)) || { party: {}, stops: {} }; } catch { return { party: {}, stops: {} }; }
+}
+function save() {
+  localStorage.setItem(KEY, JSON.stringify(state));
+  $('saved').textContent = 'Gespeichert ' + new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+}
+
+function party() {
+  const adults = Math.max(1, +$('adults').value || 1);
+  const children = Math.max(0, +$('children').value || 0);
+  let ages = $('ages').value.split(/[,; ]+/).map(Number).filter(n => n >= 0 && n <= 17);
+  while (ages.length < children) ages.push(ages[ages.length - 1] ?? 5);
+  ages = ages.slice(0, children);
+  return { adults, children, ages, currency: ($('currency').value || 'USD').toUpperCase() };
+}
+
+function bookingUrl(s, p) {
+  const u = new URL('https://www.booking.com/searchresults.de.html');
+  u.searchParams.set('ss', s.bk);
+  u.searchParams.set('checkin', s.ci);
+  u.searchParams.set('checkout', s.co);
+  u.searchParams.set('group_adults', p.adults);
+  u.searchParams.set('group_children', p.children);
+  u.searchParams.set('no_rooms', 1);
+  u.searchParams.set('selected_currency', p.currency);
+  p.ages.forEach(a => u.searchParams.append('age', a));
+  return u.toString();
+}
+function airbnbUrl(s, p) {
+  const u = new URL('https://www.airbnb.de/s/' + encodeURIComponent(s.ab) + '/homes');
+  u.searchParams.set('query', s.ab);
+  u.searchParams.set('checkin', s.ci);
+  u.searchParams.set('checkout', s.co);
+  u.searchParams.set('adults', p.adults);
+  if (p.children) u.searchParams.set('children', p.children);
+  u.searchParams.set('currency', p.currency);
+  return u.toString();
+}
+
+function renderSearch() {
+  const p = party();
+  $('stops').innerHTML = STOPS.map((s, i) => `
+    <div class="stop">
+      <div class="num">${i + 1}</div>
+      <div>
+        <div class="name">${esc(s.name)}</div>
+        <div class="meta">${fmt(s.ci)} – ${fmt(s.co)} · ${nights(s)} ${nights(s) === 1 ? 'Nacht' : 'Nächte'}</div>
+        ${s.note ? `<div class="note">${esc(s.note)}</div>` : ''}
+      </div>
+      <div class="links">
+        <a class="bk" href="${esc(bookingUrl(s, p))}" target="_blank" rel="noopener">Booking ↗</a>
+        <a class="ab" href="${esc(airbnbUrl(s, p))}" target="_blank" rel="noopener">Airbnb ↗</a>
+      </div>
+    </div>`).join('');
+}
+
+function renderPlan() {
+  const rows = [`<tr class="flight"><td></td><td>✈ Flug Dresden → Los Angeles, Mietwagen-Übernahme LAX</td><td>${fmt('2027-09-02')}</td><td colspan="4"></td></tr>`];
+  STOPS.forEach(s => {
+    const v = state.stops[s.id] || {};
+    rows.push(`
+      <tr data-id="${s.id}" class="${v.done ? 'done' : ''}">
+        <td class="chk"><input type="checkbox" data-f="done" ${v.done ? 'checked' : ''} aria-label="${esc(s.name)} erledigt"></td>
+        <td><span class="pname">${esc(s.name)}</span></td>
+        <td class="when">${fmt(s.ci)} – ${fmt(s.co)}<br>${nights(s)} ${nights(s) === 1 ? 'Nacht' : 'Nächte'}</td>
+        <td><input type="text" data-f="title" placeholder="Name der Unterkunft" value="${esc(v.title)}"></td>
+        <td><input type="url" data-f="url" placeholder="https://…" value="${esc(v.url)}"></td>
+        <td class="price"><input type="number" data-f="price" min="0" step="1" placeholder="0" value="${esc(v.price)}"></td>
+        <td class="open">${v.url ? `<a href="${esc(v.url)}" target="_blank" rel="noopener" title="Unterkunft öffnen">↗</a>` : ''}</td>
+      </tr>`);
+  });
+  rows.push(`<tr class="flight"><td></td><td>✈ Mietwagen-Rückgabe LAX, Flug Los Angeles → Dresden</td><td>${fmt('2027-10-01')}</td><td colspan="4"></td></tr>`);
+  $('plan').innerHTML = rows.join('');
+  updateTotals();
+}
+
+function updateTotals() {
+  const cur = party().currency;
+  let done = 0, dn = 0, sum = 0, priced = 0;
+  const tn = STOPS.reduce((a, s) => a + nights(s), 0);
+  STOPS.forEach(s => {
+    const v = state.stops[s.id] || {};
+    if (v.done) { done++; dn += nights(s); }
+    if (+v.price > 0) { sum += +v.price; priced++; }
+  });
+  $('pDone').textContent = done + '/' + STOPS.length;
+  $('pNights').textContent = dn + '/' + tn;
+  const sumTxt = priced ? sum.toLocaleString('de-DE') + ' ' + cur : '–';
+  $('pSum').textContent = sumTxt;
+  $('sumCell').textContent = priced ? sumTxt + (priced < STOPS.length ? ` (${priced}/${STOPS.length})` : '') : '–';
+  $('nightsTotal').textContent = tn;
+  $('stopsTotal').textContent = STOPS.length;
+}
+
+$('plan').addEventListener('input', e => {
+  const f = e.target.dataset.f; if (!f) return;
+  const tr = e.target.closest('tr'); const id = tr.dataset.id;
+  const v = state.stops[id] = state.stops[id] || {};
+  v[f] = e.target.type === 'checkbox' ? e.target.checked : e.target.value.trim();
+  if (f === 'done') tr.classList.toggle('done', v.done);
+  if (f === 'url') {
+    const ok = /^https?:\/\//i.test(v.url);
+    tr.querySelector('.open').innerHTML = ok ? `<a href="${esc(v.url)}" target="_blank" rel="noopener" title="Unterkunft öffnen">↗</a>` : '';
+  }
+  save(); updateTotals();
+});
+
+['adults', 'children', 'ages', 'currency'].forEach(id => {
+  if (state.party[id] !== undefined) $(id).value = state.party[id];
+  $(id).addEventListener('input', () => { state.party[id] = $(id).value; save(); renderSearch(); updateTotals(); });
+});
+
+function download(name, content, type) {
+  const blob = new Blob([content], { type });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const dateDE = s => { const x = d(s); return String(x.getDate()).padStart(2, '0') + '.' + String(x.getMonth() + 1).padStart(2, '0') + '.' + x.getFullYear(); };
+
+$('export').onclick = () => download('reiseplan-usa-2027.json', JSON.stringify(state, null, 2), 'application/json');
+
+// CSV für deutsches Excel: Semikolon, BOM für Umlaute, Preis mit Dezimalkomma
+$('exportCsv').onclick = () => {
+  const cur = party().currency;
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const lines = [['Nr', 'Aufenthalt', 'Check-in', 'Check-out', 'Nächte', 'Erledigt', 'Unterkunft', 'Link', 'Preis gesamt (' + cur + ')', 'Preis pro Nacht (' + cur + ')'].map(q).join(';')];
+  let sum = 0;
+  STOPS.forEach((s, i) => {
+    const v = state.stops[s.id] || {}; const n = nights(s); const p = +v.price || 0; sum += p;
+    lines.push([i + 1, s.name, dateDE(s.ci), dateDE(s.co), n, v.done ? 'ja' : 'nein', v.title, v.url,
+      p ? p.toLocaleString('de-DE') : '', p ? (Math.round(p / n * 100) / 100).toLocaleString('de-DE') : ''].map(q).join(';'));
+  });
+  lines.push(['', 'Summe', '', '', STOPS.reduce((a, s) => a + nights(s), 0), '', '', '', sum ? sum.toLocaleString('de-DE') : '', ''].map(q).join(';'));
+  download('reiseplan-usa-2027.csv', '﻿' + lines.join('\r\n'), 'text/csv;charset=utf-8');
+};
+
+$('exportText').onclick = async () => {
+  const cur = party().currency;
+  let sum = 0;
+  const out = ['USA Westküste 2027 – Unterkünfte', 'Flug Dresden → Los Angeles: ' + fmt('2027-09-02'), ''];
+  STOPS.forEach((s, i) => {
+    const v = state.stops[s.id] || {}; const n = nights(s); sum += +v.price || 0;
+    out.push(`${v.done ? '✅' : '⬜'} ${i + 1}. ${s.name} · ${fmt(s.ci)}–${fmt(s.co)} (${n} ${n === 1 ? 'Nacht' : 'Nächte'})`);
+    if (v.title || v.price) out.push(`   ${v.title || '–'}${+v.price ? ' · ' + (+v.price).toLocaleString('de-DE') + ' ' + cur : ''}`);
+    if (v.url) out.push('   ' + v.url);
+  });
+  out.push('', 'Rückflug Los Angeles → Dresden: ' + fmt('2027-10-01'));
+  if (sum) out.push('Summe eingetragen: ' + sum.toLocaleString('de-DE') + ' ' + cur);
+  const text = out.join('\n');
+  try { await navigator.clipboard.writeText(text); $('saved').textContent = 'Reiseplan als Text in die Zwischenablage kopiert.'; }
+  catch { download('reiseplan-usa-2027.txt', text, 'text/plain;charset=utf-8'); }
+};
+$('importBtn').onclick = () => $('importFile').click();
+$('importFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (!data || typeof data.stops !== 'object') throw 0;
+    state = { party: data.party || {}, stops: data.stops };
+    ['adults', 'children', 'ages', 'currency'].forEach(id => { if (state.party[id] !== undefined) $(id).value = state.party[id]; });
+    save(); renderSearch(); renderPlan();
+  } catch { alert('Datei konnte nicht gelesen werden.'); }
+  e.target.value = '';
+};
+$('print').onclick = () => window.print();
+$('reset').onclick = () => {
+  if (!confirm('Alle Einträge im Reiseplan löschen?')) return;
+  state = { party: state.party, stops: {} }; save(); renderPlan();
+};
+
+renderSearch();
+renderPlan();
+</script>
+</body>
+</html>
