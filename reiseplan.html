@@ -174,6 +174,18 @@
   .prow .acc .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--open); margin-right: 6px; opacity: .5; }
   .prow[data-status="pick"] .acc .dot { background: var(--pick); opacity: 1; }
   .prow[data-status="done"] .acc .dot { background: var(--ok); opacity: 1; }
+  .prow .acc { display: flex; align-items: center; gap: 0; }
+  .prow .acc > a, .prow .acc > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pthumb { width: 48px; height: 36px; flex: none; object-fit: cover; border-radius: 6px; margin-right: 10px; background: var(--soft); }
+
+  /* Vorschaubild in der Karte */
+  .thumb-link { display: none; }
+  .body.has-img:not(.img-broken) { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 16px; align-items: start; }
+  .body.has-img:not(.img-broken) .thumb-link { display: block; }
+  .thumb { display: block; width: 148px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; background: var(--soft); border: 1px solid var(--line); transition: transform .15s; }
+  .thumb-link[href]:hover .thumb { transform: scale(1.02); }
+  .f-img { grid-column: 1 / -1; }
+  .f-img i { font-style: normal; font-weight: 400; text-transform: none; letter-spacing: 0; margin-left: 6px; }
   .prow .amt { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .prow .amt.est { color: var(--muted); font-style: italic; }
 
@@ -217,6 +229,8 @@
     .fields { grid-template-columns: 1fr; }
     .fields .booked { justify-content: center; }
     .tools .danger { margin-left: 0; }
+    .body.has-img:not(.img-broken) { grid-template-columns: 1fr; gap: 12px; }
+    .thumb { width: 100%; aspect-ratio: 16 / 9; }
     details.settings summary { flex-wrap: wrap; row-gap: 2px; }
     details.settings summary .sumtxt { order: 3; flex-basis: 100%; font-size: 12.5px; padding-left: 22px; }
   }
@@ -425,7 +439,7 @@ function save() {
   clearTimeout(savedTimer); savedTimer = setTimeout(() => $('saved').textContent = '', 2500);
 }
 const entry = (kind, id) => kind === 'extra' ? state.extras[id] : (state.stops[id] = state.stops[id] || {});
-const status = v => v.done ? 'done' : (v.title || v.url || parsePrice(v.price) ? 'pick' : 'open');
+const status = v => v.done ? 'done' : (v.title || v.url || v.img || parsePrice(v.price) ? 'pick' : 'open');
 const STATUS_TXT = { open: 'Offen', pick: 'In Auswahl', done: 'Gebucht' };
 
 function party() {
@@ -473,6 +487,8 @@ function fieldsHtml(kind, id, v, opts) {
           ? `<select data-f="cur" aria-label="Währung"><option ${v.cur === 'EUR' ? 'selected' : ''}>EUR</option><option ${v.cur === 'USD' ? 'selected' : ''}>USD</option></select>`
           : `<span class="cur-addon" title="Währung – oben unter „Reisende & Währung“ änderbar">${opts.cur}</span>`}</span></label>
       <label class="booked"><input type="checkbox" data-f="done" ${v.done ? 'checked' : ''}> Gebucht</label>
+      ${opts.img ? `<label class="f f-img"><span>Bild <i>optional · auf Booking/Airbnb Rechtsklick aufs Foto → „Bildadresse kopieren“</i></span>
+        <input type="url" data-f="img" placeholder="Bildadresse einfügen" value="${esc(v.img)}" autocomplete="off"></label>` : ''}
     </div>`;
 }
 
@@ -494,6 +510,16 @@ function renderExtras() {
     </article>`;
   }).join('');
 }
+
+// Vorschaubild: Klick öffnet Unterkunft; defekte Bilder blenden sich aus
+function thumbHtml(v) {
+  const img = isUrl(v.img) ? esc(v.img) : '';
+  return `<a class="thumb-link" ${isUrl(v.url) ? `href="${esc(v.url)}" target="_blank" rel="noopener"` : ''} aria-label="Unterkunft öffnen">
+    <img class="thumb" ${img ? `src="${img}"` : ''} alt="" loading="lazy" referrerpolicy="no-referrer"
+      onerror="this.closest('.body').classList.add('img-broken')" onload="this.closest('.body').classList.remove('img-broken')"></a>`;
+}
+// Bildadressen von Airbnb/Booking oder typische Bildendungen erkennen
+const looksLikeImage = u => /muscache\.com\/im\/|bstatic\.com\/xdata\/images\/|\.(jpe?g|png|webp|avif)(\?|$)/i.test(u || '');
 
 function renderStays() {
   const p = party();
@@ -521,11 +547,14 @@ function renderStays() {
           </div>
         </div>
       </div>
-      <div class="body">
-        ${fieldsHtml('stop', s.id, v, { titleLabel: 'Unterkunft', ph: 'Name der Unterkunft', cur: p.currency })}
-        <div class="foot">
-          <button type="button" class="add" data-add aria-label="Unterkunft für ${esc(s.name)} eintragen">+ Unterkunft eintragen</button>
-          <p class="hint" data-hint></p>
+      <div class="body ${isUrl(v.img) ? 'has-img' : ''}">
+        ${thumbHtml(v)}
+        <div class="body-main">
+          ${fieldsHtml('stop', s.id, v, { titleLabel: 'Unterkunft', ph: 'Name der Unterkunft', cur: p.currency, img: true })}
+          <div class="foot">
+            <button type="button" class="add" data-add aria-label="Unterkunft für ${esc(s.name)} eintragen">+ Unterkunft eintragen</button>
+            <p class="hint" data-hint></p>
+          </div>
         </div>
       </div>
     </article>`;
@@ -632,7 +661,9 @@ function renderPlan() {
       <span class="chk" role="cell"><input type="checkbox" data-f="done" ${v.done ? 'checked' : ''} aria-label="${esc(place)} gebucht"></span>
       <span class="when" role="cell">${when}</span>
       <span class="place" role="cell">${esc(place)}</span>
-      <span class="acc" role="cell"><span class="dot" aria-hidden="true"></span>${acc}</span>
+      <span class="acc" role="cell">${isUrl(v.img)
+        ? `<img class="pthumb" src="${esc(v.img)}" alt="" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'dot'}))">`
+        : '<span class="dot" aria-hidden="true"></span>'}${acc}</span>
       <span class="amt ${amt.est ? 'est' : ''}" role="cell">${amt.txt}</span>
     </div>`;
   };
@@ -663,16 +694,33 @@ function onCardEdit(e) {
   const isText = e.target.type === 'text' || e.target.type === 'url';
   // Textfelder werden bei "input" verarbeitet; "change" (Feld verlassen) nur für URL-Ergänzung – sonst kein Neuzeichnen
   if (isText && e.type === 'change') {
-    if (f !== 'url') return;
+    if (f !== 'url' && f !== 'img') return;
     const n = normUrl(e.target.value);
     if (n === e.target.value.trim()) return;
     e.target.value = n;
   }
   if (!isText && e.type === 'input' && e.target.tagName === 'SELECT') return;
+  // Bildadresse versehentlich ins Link-Feld eingefügt → ins Bild-Feld verschieben
+  if (f === 'url' && kind === 'stop' && isUrl(normUrl(e.target.value)) && looksLikeImage(e.target.value) && !isUrl(v.img)) {
+    const imgInput = card.querySelector('input[data-f="img"]');
+    imgInput.value = normUrl(e.target.value); e.target.value = v.url || '';
+    imgInput.dispatchEvent(new Event('input', { bubbles: true }));
+    $('saved').textContent = '✓ Bild erkannt und übernommen';
+    return;
+  }
   if (f === 'done') v.done = e.target.checked;
-  else if (f === 'url') v.url = normUrl(e.target.value);
+  else if (f === 'url' || f === 'img') v[f] = normUrl(e.target.value);
   else v[f] = e.target.value.trim();
-  if (f === 'url') card.querySelector('.open').innerHTML = openA(normUrl(e.target.value));
+  if (f === 'url') {
+    card.querySelector('.open').innerHTML = openA(v.url);
+    const tl = card.querySelector('.thumb-link');
+    if (tl) { if (isUrl(v.url)) { tl.href = v.url; tl.target = '_blank'; tl.rel = 'noopener'; } else tl.removeAttribute('href'); }
+  }
+  if (f === 'img') {
+    const body = card.querySelector('.body'), im = card.querySelector('.thumb');
+    if (isUrl(v.img)) { if (im.getAttribute('src') !== v.img) im.src = v.img; body.classList.add('has-img'); }
+    else { body.classList.remove('has-img', 'img-broken'); im.removeAttribute('src'); }
+  }
   const st = status(v);
   if (card.dataset.status !== st) { card.dataset.status = st; card.querySelector('.pill').textContent = STATUS_TXT[st]; }
   if (kind === 'stop' && f === 'price') updateHint(id);
@@ -751,14 +799,14 @@ $('exportCsv').onclick = () => {
   const t = totals(); const p = t.p;
   const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
   const num = n => n ? (Math.round(n * 100) / 100).toLocaleString('de-DE') : '';
-  const L = [['Nr', 'Posten', 'Von', 'Bis', 'Nächte', 'Status', 'Anbieter / Unterkunft', 'Link', 'Preis', 'Währung', 'Preis in EUR', 'Richtwert (' + p.currency + ')'].map(q).join(';')];
+  const L = [['Nr', 'Posten', 'Von', 'Bis', 'Nächte', 'Status', 'Anbieter / Unterkunft', 'Link', 'Preis', 'Währung', 'Preis in EUR', 'Richtwert (' + p.currency + ')', 'Bild'].map(q).join(';')];
   EXTRAS.forEach(x => {
     const v = state.extras[x.id];
     L.push(['', x.name, dateDE(x.ci), dateDE(x.co), '', STATUS_TXT[status(v)], v.title, v.url, num(parsePrice(v.price)), v.cur, num(t.ex[x.id].eur), ''].map(q).join(';'));
   });
   STOPS.forEach((s, i) => {
     const v = state.stops[s.id] || {}; const pr = parsePrice(v.price);
-    L.push([i + 1, s.name, dateDE(s.ci), dateDE(s.co), nights(s), STATUS_TXT[status(v)], v.title, v.url, num(pr), p.currency, num(toEUR(pr, p.currency, p)), num(refNight(s, p) * nights(s))].map(q).join(';'));
+    L.push([i + 1, s.name, dateDE(s.ci), dateDE(s.co), nights(s), STATUS_TXT[status(v)], v.title, v.url, num(pr), p.currency, num(toEUR(pr, p.currency, p)), num(refNight(s, p) * nights(s)), v.img].map(q).join(';'));
   });
   L.push(['', 'Summe Unterkünfte', '', '', t.tn, '', '', '', num(t.stays), p.currency, num(t.staysEUR), num(t.est)].map(q).join(';'));
   L.push(['', 'Gesamt eingetragen', '', '', '', '', '', '', '', 'EUR', num(t.total), ''].map(q).join(';'));
