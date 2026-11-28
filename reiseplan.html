@@ -52,6 +52,21 @@
   .chips-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
   .tag { font-size: 12.5px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; color: var(--muted); }
   .tag b { color: var(--ink); font-weight: 600; }
+  .tag-date { display: inline-flex; align-items: center; gap: 6px; border-color: var(--accent); }
+  .tag-date input { font: inherit; font-size: 12.5px; font-weight: 600; color: var(--ink); border: 0; background: transparent; padding: 0; min-height: 0; width: auto; cursor: pointer; }
+  .tag-reset { font: inherit; font-size: 12.5px; min-height: 0; padding: 4px 10px; border-radius: 999px; color: var(--accent); font-weight: 600; cursor: pointer; }
+
+  /* Nächte-Stepper */
+  .stepper { display: inline-flex; align-items: center; gap: 2px; margin-top: 8px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); padding: 2px; }
+  .stepper button { min-height: 30px; min-width: 32px; padding: 0; border: 0; border-radius: 7px; background: transparent; font-size: 17px; font-weight: 600; line-height: 1; color: var(--ink); }
+  .stepper button:hover:not(:disabled) { background: var(--soft); }
+  .stepper button:disabled { opacity: .3; cursor: default; }
+  .stepper .val { min-width: 76px; text-align: center; font-size: 13.5px; }
+  .stepper .val b { font-size: 15px; }
+  .base { font-size: 12px; color: var(--muted); margin-left: 8px; }
+  .base.changed { color: var(--accent); font-weight: 600; }
+  .card.skip { opacity: .8; background: transparent; box-shadow: none; border-style: dashed; }
+  .card.skip .actions, .card.skip .body, .card.skip .pill, .card.skip .note { display: none; }
 
   details.settings { margin-top: 18px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); }
   details.settings summary { cursor: pointer; padding: 12px 16px; list-style: none; display: flex; gap: 10px; align-items: center; font-size: 14px; }
@@ -238,10 +253,11 @@
     <h1>USA Westküste 2027</h1>
     <p class="sub">Los Angeles → Wüste & Canyons → Sierra Nevada → Pazifikküste → Los Angeles</p>
     <div class="chips-row">
-      <span class="tag">Anreise <b>Do 02.09.2027</b></span>
-      <span class="tag">Abflug <b>Fr 01.10.2027</b></span>
+      <label class="tag tag-date">Ankunft LAX <input type="date" id="startDate" required aria-label="Ankunftsdatum in Los Angeles"></label>
+      <span class="tag">Abflug <b id="tEnd"></b></span>
       <span class="tag"><b id="tNights">29</b> Nächte · <b id="tStops">18</b> Orte</span>
       <span class="tag" id="tCountdown"></span>
+      <button type="button" class="tag tag-reset" id="resetDates" hidden>↺ Termine wie Reiseablauf</button>
     </div>
 
     <details class="settings" id="settings">
@@ -323,7 +339,8 @@ const EXTRAS = [
             ['al', 'Alamo.com (US)', 'https://www.alamo.com/en/car-rental-locations/us/ca/los-angeles-international-airport-326l.html']],
     copy: [['Station', 'LAX'], ['Abholung', '02.09.2027'], ['Rückgabe', '01.10.2027']] },
 ];
-const TRIP_START = '2027-09-02';
+const BASE_START = '2027-09-02';   // Ankunft laut Reiseablauf
+const MAX_NIGHTS = 21;
 const KEY = 'usa2027-reiseplan-v1';
 
 /* ===================== Helfer ===================== */
@@ -339,6 +356,34 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const sym = cur => cur === 'EUR' ? '€' : cur === 'USD' ? '$' : cur;
 const money = (n, cur) => Math.round(n).toLocaleString('de-DE') + ' ' + sym(cur);
 const isUrl = u => /^https?:\/\/\S+\.\S+/i.test(u || '');
+const pad = n => String(n).padStart(2, '0');
+const iso = x => x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate());
+const validDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && !isNaN(d(s));
+const addDays = (s, n) => { const x = d(s); x.setDate(x.getDate() + n); return iso(x); };
+
+// Nächte laut Reiseablauf merken (Basis für "zurücksetzen" und Hinweis)
+STOPS.forEach(s => s.base = nights(s));
+
+/* ===================== Termine berechnen ===================== */
+// Setzt ci/co aller Stationen fortlaufend ab dem Ankunftsdatum gemäß eingestellter Nächte
+function applySchedule() {
+  const start = validDate(state.trip.start) ? state.trip.start : BASE_START;
+  let cur = start;
+  STOPS.forEach(s => {
+    const n = Number.isInteger(state.trip.nights[s.id]) ? state.trip.nights[s.id] : s.base;
+    s.ci = cur; cur = addDays(cur, n); s.co = cur;
+  });
+  const end = cur;
+  const days = Math.round((d(end) - d(start)) / 864e5);
+  EXTRAS.forEach(x => { x.ci = start; x.co = end; });
+  const fl = EXTRAS.find(x => x.id === 'flight'), car = EXTRAS.find(x => x.id === 'car');
+  fl.meta = `Hinflug ${fmt(start)} · Rückflug ${fmt(end)}`;
+  car.meta = `Abholung & Rückgabe Flughafen Los Angeles (LAX) · ${days} Miettage`;
+  car.copy = [['Station', 'LAX'], ['Abholung', dateDE(start)], ['Rückgabe', dateDE(end)]];
+  return { start, end };
+}
+const tripStart = () => validDate(state.trip.start) ? state.trip.start : BASE_START;
+const scheduleChanged = () => tripStart() !== BASE_START || STOPS.some(s => nights(s) !== s.base);
 
 // Akzeptiert 1234 · 1.234 · 1234,50 · 1.234,50 · 1,234.50 · "$ 1,234"
 function parsePrice(raw) {
@@ -363,6 +408,8 @@ let filter = 'all';
 function normalize(s) {
   s = s && typeof s === 'object' ? s : {};
   s.party = s.party || {}; s.stops = s.stops || {}; s.extras = s.extras || {};
+  s.trip = s.trip && typeof s.trip === 'object' ? s.trip : {};
+  s.trip.nights = s.trip.nights && typeof s.trip.nights === 'object' ? s.trip.nights : {};
   EXTRAS.forEach(x => {
     const v = s.extras[x.id] = s.extras[x.id] || {};
     if (v.price === undefined && x.defPrice) v.price = x.defPrice;
@@ -451,13 +498,22 @@ function renderExtras() {
 function renderStays() {
   const p = party();
   $('stays').innerHTML = STOPS.map((s, i) => {
-    const v = state.stops[s.id] || {};
+    const v = state.stops[s.id] || {}; const n = nights(s);
+    const cls = ['card', expanded.has(s.id) ? 'expanded' : '', n ? '' : 'skip'].filter(Boolean).join(' ');
     return `
-    <article class="card" data-kind="stop" data-id="${s.id}" data-status="${status(v)}" id="stop-${s.id}">
+    <article class="${cls}" data-kind="stop" data-id="${s.id}" data-status="${status(v)}" id="stop-${s.id}">
       <div class="num" aria-hidden="true">${i + 1}</div>
       <div>
         <div class="head">
-          <div class="title"><h3>${esc(s.name)}</h3><p class="meta">${fmt(s.ci)} – ${fmt(s.co)} · ${nTxt(nights(s))}</p>${s.note ? `<p class="note">${esc(s.note)}</p>` : ''}</div>
+          <div class="title"><h3>${esc(s.name)}</h3>
+            <p class="meta">${n ? `${fmt(s.ci)} – ${fmt(s.co)}` : `${fmt(s.ci)} · Durchreise, keine Übernachtung`}</p>
+            ${s.note ? `<p class="note">${esc(s.note)}</p>` : ''}
+            <div class="stepper" role="group" aria-label="Nächte in ${esc(s.name)}">
+              <button type="button" data-step="-1" aria-label="Eine Nacht weniger in ${esc(s.name)}" ${n <= 0 ? 'disabled' : ''}>−</button>
+              <span class="val" aria-live="polite"><b>${n}</b> ${n === 1 ? 'Nacht' : 'Nächte'}</span>
+              <button type="button" data-step="1" aria-label="Eine Nacht mehr in ${esc(s.name)}" ${n >= MAX_NIGHTS ? 'disabled' : ''}>+</button>
+            </div><span class="base ${n !== s.base ? 'changed' : ''}">${n !== s.base ? `geändert · Ablauf: ${nTxt(s.base)}` : ''}</span>
+          </div>
           <span class="pill">${STATUS_TXT[status(v)]}</span>
           <div class="actions">
             <a class="btn bk" href="${esc(bookingUrl(s, p))}" target="_blank" rel="noopener">Booking ↗</a>
@@ -481,7 +537,7 @@ function renderStays() {
 function updateHint(id) {
   const s = STOPS.find(x => x.id === id); const p = party();
   const el = document.querySelector(`#stop-${id} [data-hint]`); if (!el) return;
-  const v = state.stops[id] || {}; const n = nights(s); const pr = parsePrice(v.price);
+  const v = state.stops[id] || {}; const n = nights(s) || 1; const pr = parsePrice(v.price);
   const mid = fromUSD(s.ref[0], p.currency, p), low = fromUSD(s.ref[1], p.currency, p);
   const parts = [];
   if (pr) {
@@ -499,8 +555,9 @@ function renderFilters() {
   const labels = { all: 'Alle', open: 'Offen', pick: 'In Auswahl', done: 'Gebucht' };
   if (!$('filters').children.length) $('filters').innerHTML = Object.keys(labels).map(k =>
     `<button type="button" data-filter="${k}">${labels[k]}<b></b></button>`).join('');
-  const c = { all: STOPS.length, open: 0, pick: 0, done: 0 };
-  STOPS.forEach(s => c[status(state.stops[s.id] || {})]++);
+  const act = STOPS.filter(s => nights(s) > 0);
+  const c = { all: act.length, open: 0, pick: 0, done: 0 };
+  act.forEach(s => c[status(state.stops[s.id] || {})]++);
   $('filters').querySelectorAll('button').forEach(b => {
     b.setAttribute('aria-pressed', filter === b.dataset.filter);
     b.querySelector('b').textContent = c[b.dataset.filter];
@@ -514,7 +571,10 @@ function totals() {
   const p = party();
   let done = 0, dn = 0, stays = 0, priced = 0, est = 0, estN = 0;
   const tn = STOPS.reduce((a, s) => a + nights(s), 0);
+  let active = 0;
   STOPS.forEach(s => {
+    if (!nights(s)) return;              // Durchreise: zählt nicht
+    active++;
     const v = state.stops[s.id] || {}; const pr = parsePrice(v.price);
     if (v.done) { done++; dn += nights(s); }
     if (pr) { stays += pr; priced++; } else { est += refNight(s, p) * nights(s); estN += nights(s); }
@@ -523,7 +583,7 @@ function totals() {
   EXTRAS.forEach(x => { const v = state.extras[x.id]; if (v.done) done++; const a = parsePrice(v.price); ex[x.id] = { a, cur: v.cur, eur: toEUR(a, v.cur, p) }; });
   const staysEUR = toEUR(stays, p.currency, p), estEUR = toEUR(est, p.currency, p);
   const total = staysEUR + ex.car.eur + ex.flight.eur;
-  return { p, done, items: STOPS.length + EXTRAS.length, dn, tn, stays, staysEUR, priced, est, estEUR, estN, ex, total, forecast: total + estEUR };
+  return { p, done, items: active + EXTRAS.length, active, dn, tn, stays, staysEUR, priced, est, estEUR, estN, ex, total, forecast: total + estEUR };
 }
 
 function renderSummary() {
@@ -538,7 +598,7 @@ function renderSummary() {
   const rows = [
     ['Flüge', t.ex.flight.a ? money(t.ex.flight.a, t.ex.flight.cur) + (t.ex.flight.cur === 'USD' ? ` (≈ ${money(t.ex.flight.eur, 'EUR')})` : '') : '–'],
     ['Mietwagen', t.ex.car.a ? money(t.ex.car.a, t.ex.car.cur) + (t.ex.car.cur === 'USD' ? ` (≈ ${money(t.ex.car.eur, 'EUR')})` : '') : '–'],
-    [`Unterkünfte eingetragen (${t.priced}/${STOPS.length})`, t.priced ? money(t.stays, p.currency) + (p.currency === 'USD' ? ` (≈ ${money(t.staysEUR, 'EUR')})` : '') : '–'],
+    [`Unterkünfte eingetragen (${t.priced}/${t.active})`, t.priced ? money(t.stays, p.currency) + (p.currency === 'USD' ? ` (≈ ${money(t.staysEUR, 'EUR')})` : '') : '–'],
   ];
   let html = rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
   html += `<div class="sep"></div><dt class="big">Gesamt (eingetragen)</dt><dd>${money(t.total, 'EUR')}</dd>`;
@@ -551,7 +611,14 @@ function renderSummary() {
 
   const ages = p.ages.length ? ` (${p.ages.join(', ')})` : '';
   $('settingsSummary').textContent = `${p.adults} Erw. · ${p.children} ${p.children === 1 ? 'Kind' : 'Kinder'}${p.children ? ages : ''} · ${p.currency} · 1 $ = ${String(p.rate).replace('.', ',')} € · Richtwert ${{ mid: 'mittel', low: 'günstig', off: 'aus' }[p.ref]}`;
-  $('tNights').textContent = t.tn; $('tStops').textContent = STOPS.length;
+  $('tNights').textContent = t.tn; $('tStops').textContent = t.active;
+  // Termine im Kopf
+  const start = tripStart(), end = EXTRAS[0].co;
+  if ($('startDate').value !== start) $('startDate').value = start;
+  $('tEnd').textContent = fmt(end) + d(end).getFullYear();
+  $('resetDates').hidden = !scheduleChanged();
+  const days = Math.ceil((d(start) - new Date()) / 864e5);
+  $('tCountdown').innerHTML = days > 0 ? `noch <b>${days}</b> Tage` : days === 0 ? '<b>Heute geht’s los!</b>' : 'Reise läuft / vorbei';
 }
 
 function renderPlan() {
@@ -575,6 +642,10 @@ function renderPlan() {
     out.push(row('extra', x.id, `${fmt(x.ci)} – ${fmt(x.co)}`, x.icon + ' ' + x.name, v, { txt: a ? money(a, v.cur) : '–' }));
   });
   STOPS.forEach(s => {
+    if (!nights(s)) {
+      out.push(`<div class="prow info" role="row"><span role="cell"></span><span class="when" role="cell">${fmt(s.ci)}</span><span class="place" role="cell">${esc(s.name)}</span><span class="acc" role="cell">Durchreise – keine Übernachtung</span><span class="amt" role="cell">–</span></div>`);
+      return;
+    }
     const v = state.stops[s.id] || {}; const a = parsePrice(v.price); const r = refNight(s, p) * nights(s);
     out.push(row('stop', s.id, `${fmt(s.ci)} – ${fmt(s.co)}`, s.name, v,
       a ? { txt: money(a, p.currency) } : r ? { txt: '~' + money(r, p.currency), est: true } : { txt: '–' }));
@@ -619,10 +690,34 @@ $('planList').addEventListener('change', e => {
   save(); refreshAll(); applyFilter();
 });
 
+const expanded = new Set();   // geöffnete, noch leere Karten über Neuzeichnen hinweg merken
 $('stays').addEventListener('click', e => {
-  const b = e.target.closest('[data-add]'); if (!b) return;
-  const card = b.closest('.card'); card.classList.add('expanded');
-  card.querySelector('input[data-f="title"]').focus();
+  const add = e.target.closest('[data-add]');
+  if (add) {
+    const card = add.closest('.card'); card.classList.add('expanded'); expanded.add(card.dataset.id);
+    card.querySelector('input[data-f="title"]').focus();
+    return;
+  }
+  const step = e.target.closest('[data-step]');
+  if (step) {
+    const id = step.closest('.card').dataset.id; const s = STOPS.find(x => x.id === id);
+    const n = Math.min(MAX_NIGHTS, Math.max(0, nights(s) + +step.dataset.step));
+    if (n === s.base) delete state.trip.nights[id]; else state.trip.nights[id] = n;
+    save(); renderAll();
+    // Fokus auf denselben Knopf zurück (Tastaturbedienung), sonst auf den anderen
+    const again = document.querySelector(`#stop-${id} [data-step="${step.dataset.step}"]`);
+    (again && !again.disabled ? again : document.querySelector(`#stop-${id} [data-step]:not(:disabled)`))?.focus();
+  }
+});
+
+$('startDate').addEventListener('change', e => {
+  if (!validDate(e.target.value)) return;
+  if (e.target.value === BASE_START) delete state.trip.start; else state.trip.start = e.target.value;
+  save(); renderAll();
+});
+$('resetDates').addEventListener('click', () => {
+  if (!confirm('Ankunftsdatum und Nächte pro Station wieder wie im Reiseablauf setzen?\nDeine Unterkünfte und Preise bleiben erhalten.')) return;
+  state.trip = { nights: {} }; save(); renderAll();
 });
 
 $('filters').addEventListener('click', e => {
@@ -712,15 +807,11 @@ $('importFile').onchange = async e => {
 $('print').onclick = () => window.print();
 $('reset').onclick = () => {
   if (!confirm('Alle Einträge (Unterkünfte, Mietwagen, Flüge) löschen?\nTipp: Vorher „Backup speichern“.')) return;
-  state = normalize({ party: state.party }); save(); renderAll();
+  state = normalize({ party: state.party, trip: state.trip }); save(); renderAll();
 };
 
 /* ===================== Start ===================== */
-function renderAll() { renderExtras(); renderStays(); refreshAll(); }
-(function countdown() {
-  const days = Math.ceil((d(TRIP_START) - new Date()) / 864e5);
-  $('tCountdown').innerHTML = days > 0 ? `noch <b>${days}</b> Tage` : days === 0 ? '<b>Heute geht’s los!</b>' : 'Reise läuft / vorbei';
-})();
+function renderAll() { applySchedule(); renderExtras(); renderStays(); refreshAll(); }
 renderAll();
 </script>
 </body>
